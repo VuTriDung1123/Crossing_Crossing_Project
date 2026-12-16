@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.math.collision.BoundingBox
+import com.badlogic.gdx.utils.Pool
 import java.util.HashMap
 
 class LaneManager {
@@ -41,6 +42,14 @@ class LaneManager {
 
     private var nextZ = 10f
     private var lastLaneType = 0 // 0: Cỏ, 1: Đường, 2: Sông
+
+    // --- POOLS ---
+    private val carPool = object : Pool<Car>() { override fun newObject() = Car(carModel, 0f, 0f, 0f) }
+    private val logPool = object : Pool<Log>() { override fun newObject() = Log(logModel, 0f, 0f, 0f) }
+    private val grassPool = object : Pool<ModelInstance>() { override fun newObject() = ModelInstance(grassModel) }
+    private val roadPool = object : Pool<ModelInstance>() { override fun newObject() = ModelInstance(roadModel) }
+    private val waterPool = object : Pool<ModelInstance>() { override fun newObject() = ModelInstance(waterModel) }
+    private val stripePool = object : Pool<ModelInstance>() { override fun newObject() = ModelInstance(stripeModel) }
 
     init {
         val modelBuilder = ModelBuilder()
@@ -79,6 +88,15 @@ class LaneManager {
     }
 
     fun reset() {
+        for (lane in lanes) {
+            if (lane.model === roadModel) roadPool.free(lane)
+            else if (lane.model === waterModel) waterPool.free(lane)
+            else grassPool.free(lane)
+        }
+        for (stripe in stripes) stripePool.free(stripe)
+        for (car in cars) carPool.free(car)
+        for (log in logs) logPool.free(log)
+
         lanes.clear(); cars.clear(); logs.clear(); stripes.clear(); laneTypes.clear()
         nextZ = 10f
         lastLaneType = 0
@@ -104,12 +122,11 @@ class LaneManager {
         laneTypes[nextZ] = currentType
 
         // 1. Tạo nền đường
-        val modelToUse = when (currentType) {
-            1 -> roadModel
-            2 -> waterModel
-            else -> grassModel
+        val instance = when (currentType) {
+            1 -> roadPool.obtain()
+            2 -> waterPool.obtain()
+            else -> grassPool.obtain()
         }
-        val instance = ModelInstance(modelToUse)
         instance.transform.setToTranslation(0f, 0f, nextZ)
         lanes.add(instance)
 
@@ -118,7 +135,8 @@ class LaneManager {
             // Sinh xe ngẫu nhiên
             if (MathUtils.randomBoolean(0.4f)) {
                 val speed = MathUtils.random(6f, 14f) * if (MathUtils.randomBoolean()) 1 else -1
-                val car = Car(carModel, 0f, nextZ, speed)
+                val car = carPool.obtain()
+                car.init(0f, nextZ, speed)
                 car.setColor(getRandomCarColor())
                 cars.add(car)
             }
@@ -133,7 +151,8 @@ class LaneManager {
             for (k in 0..2) {
                 // Random vị trí xuất phát để không bị thẳng hàng
                 val startX = MathUtils.random(-15f, 15f) + (k * 10f)
-                val log = Log(logModel, startX, nextZ, speed)
+                val log = logPool.obtain()
+                log.init(startX, nextZ, speed)
                 logs.add(log)
             }
         }
@@ -145,7 +164,7 @@ class LaneManager {
     private fun spawnStripeLine(zPos: Float) {
         var x = -200f
         while (x <= 200f) {
-            val stripe = ModelInstance(stripeModel)
+            val stripe = stripePool.obtain()
             stripe.transform.setToTranslation(x, 0.05f, zPos)
             stripes.add(stripe)
             x += 6f
@@ -156,6 +175,8 @@ class LaneManager {
 
     // Hàm 1: Kiểm tra có đi được vào ô đó không (Chặn bởi Cây/Đá)
     fun isBlocked(targetX: Float, targetZ: Float): Boolean {
+        if (targetX < -14f || targetX > 14f) return true // Tường tàng hình 2 bên
+
         val gridX = MathUtils.round(targetX / 2f)
         val gridZ = MathUtils.round(targetZ / 2f)
         val zKey = gridZ * 2f
@@ -220,6 +241,9 @@ class LaneManager {
             if (tempVector.z > removeThreshold) {
                 lanes.removeIndex(0)
                 laneTypes.remove(tempVector.z)
+                if (item.model === roadModel) roadPool.free(item)
+                else if (item.model === waterModel) waterPool.free(item)
+                else grassPool.free(item)
             } else break
         }
 
@@ -227,7 +251,10 @@ class LaneManager {
         while (stripes.notEmpty()) {
             val item = stripes.first()
             item.transform.getTranslation(tempVector)
-            if (tempVector.z > removeThreshold) stripes.removeIndex(0) else break
+            if (tempVector.z > removeThreshold) {
+                stripes.removeIndex(0)
+                stripePool.free(item)
+            } else break
         }
 
         // Update Xe & Check va chạm
@@ -237,14 +264,26 @@ class LaneManager {
             if (car.checkCollision(playerBounds)) hasCarCollision = true
         }
         // Dọn xe cũ
-        while (cars.notEmpty()) { val item=cars.first(); if(item.position.z > removeThreshold) cars.removeIndex(0) else break }
+        while (cars.notEmpty()) { 
+            val item = cars.first()
+            if (item.position.z > removeThreshold) {
+                cars.removeIndex(0)
+                carPool.free(item)
+            } else break 
+        }
 
         // Update Gỗ (Sông)
         for (log in logs) {
             log.update(delta, playerX)
         }
         // Dọn gỗ cũ
-        while (logs.notEmpty()) { val item=logs.first(); if(item.position.z > removeThreshold) logs.removeIndex(0) else break }
+        while (logs.notEmpty()) { 
+            val item = logs.first()
+            if (item.position.z > removeThreshold) {
+                logs.removeIndex(0)
+                logPool.free(item)
+            } else break 
+        }
 
         return hasCarCollision
     }

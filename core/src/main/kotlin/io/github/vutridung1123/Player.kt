@@ -24,6 +24,9 @@ class Player {
     private var targetX = 0f
     private var targetZ = 0f
 
+    private val tempMin = com.badlogic.gdx.math.Vector3()
+    private val tempMax = com.badlogic.gdx.math.Vector3()
+
     var isJumping = false
     private var jumpTimer = 0f
     private val jumpDuration = 0.2f
@@ -73,6 +76,17 @@ class Player {
 
         instance.calculateBoundingBox(bounds)
         bounds.mul(instance.transform)
+        
+        // Thu nhỏ hitbox 70% để tránh chết oan
+        val cx = bounds.centerX
+        val cy = bounds.centerY
+        val cz = bounds.centerZ
+        val hw = bounds.width * 0.35f
+        val hh = bounds.height * 0.35f
+        val hd = bounds.depth * 0.35f
+        tempMin.set(cx - hw, cy - hh, cz - hd)
+        tempMax.set(cx + hw, cy + hh, cz + hd)
+        bounds.set(tempMin, tempMax)
     }
 
     private fun updateTransform() {
@@ -89,6 +103,10 @@ class Player {
 
     fun moveForward() {
         if (!isJumping) setupJump(currentX, currentZ - stepSize)
+    }
+
+    fun moveBackward() {
+        if (!isJumping) setupJump(currentX, currentZ + stepSize)
     }
 
     private fun setupJump(tx: Float, tz: Float) {

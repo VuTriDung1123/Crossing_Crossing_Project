@@ -23,6 +23,9 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.viewport.ScreenViewport
+import com.badlogic.gdx.input.GestureDetector
+import com.badlogic.gdx.InputMultiplexer
+import kotlin.math.abs
 
 class Main_Core : ApplicationAdapter() {
     enum class State { MENU, PLAYING, GAMEOVER }
@@ -51,6 +54,8 @@ class Main_Core : ApplicationAdapter() {
     // Camera vars
     private val cameraPos = Vector3(10f, 20f, 15f)
     private val cameraTarget = Vector3(0f, 0f, 0f)
+    private var baseCameraZ = 15f
+    private val cameraScrollSpeed = -1.5f
 
     override fun create() {
         // Setup Camera
@@ -93,6 +98,7 @@ class Main_Core : ApplicationAdapter() {
 
     private fun showMenu() {
         currentState = State.MENU
+        Gdx.input.inputProcessor = stage
         stage.clear()
 
         val table = Table(); table.setFillParent(true)
@@ -120,57 +126,61 @@ class Main_Core : ApplicationAdapter() {
         currentState = State.PLAYING
         stage.clear()
         score = 0
+        baseCameraZ = 15f
 
         scoreLabel = Label("0", Label.LabelStyle(font, Color.WHITE))
         scoreLabel.setFontScale(4f)
         scoreLabel.setPosition(50f, Gdx.graphics.height - 100f)
         stage.addActor(scoreLabel)
 
-        // Nút Trái
-        val btnLeft = Image(drawable)
-        btnLeft.setSize(150f, 150f); btnLeft.setPosition(50f, 100f); btnLeft.color = Color.ORANGE
-        btnLeft.addListener(object : ClickListener() {
-            override fun clicked(event: InputEvent?, x: Float, y: Float) {
+        val gestureListener = object : GestureDetector.GestureAdapter() {
+            override fun tap(x: Float, y: Float, count: Int, button: Int): Boolean {
                 if (currentState == State.PLAYING && !player.isJumping) {
-                    if (!laneManager.isBlocked(player.currentX - STEP_SIZE, player.currentZ))
-                        player.moveLeft()
-                }
-            }
-        })
-
-        // Nút Phải
-        val btnRight = Image(drawable)
-        btnRight.setSize(150f, 150f); btnRight.setPosition(Gdx.graphics.width - 200f, 100f); btnRight.color = Color.ORANGE
-        btnRight.addListener(object : ClickListener() {
-            override fun clicked(event: InputEvent?, x: Float, y: Float) {
-                if (currentState == State.PLAYING && !player.isJumping) {
-                    if (!laneManager.isBlocked(player.currentX + STEP_SIZE, player.currentZ))
-                        player.moveRight()
-                }
-            }
-        })
-
-        // Nút Lên
-        val btnUp = Image(drawable)
-        btnUp.setSize(300f, 200f); btnUp.setPosition(Gdx.graphics.width / 2f - 150f, 50f); btnUp.color = Color.CYAN
-        btnUp.addListener(object : ClickListener() {
-            override fun clicked(event: InputEvent?, x: Float, y: Float) {
-                if (currentState == State.PLAYING && !player.isJumping) {
-                    // Reset trạng thái gỗ để tránh lỗi nhảy
                     if (!laneManager.isBlocked(player.currentX, player.currentZ - STEP_SIZE)) {
                         player.moveForward()
                         score++
                         scoreLabel.setText(score.toString())
                     }
                 }
+                return true
             }
-        })
 
-        stage.addActor(btnLeft); stage.addActor(btnRight); stage.addActor(btnUp)
+            override fun fling(velocityX: Float, velocityY: Float, button: Int): Boolean {
+                if (currentState == State.PLAYING && !player.isJumping) {
+                    if (abs(velocityX) > abs(velocityY)) {
+                        if (velocityX > 0) {
+                            if (!laneManager.isBlocked(player.currentX + STEP_SIZE, player.currentZ)) player.moveRight()
+                        } else {
+                            if (!laneManager.isBlocked(player.currentX - STEP_SIZE, player.currentZ)) player.moveLeft()
+                        }
+                    } else {
+                        if (velocityY < 0) { // Vuốt lên
+                            if (!laneManager.isBlocked(player.currentX, player.currentZ - STEP_SIZE)) {
+                                player.moveForward()
+                                score++
+                                scoreLabel.setText(score.toString())
+                            }
+                        } else { // Vuốt xuống
+                            if (!laneManager.isBlocked(player.currentX, player.currentZ + STEP_SIZE)) {
+                                player.moveBackward()
+                                // Lùi lại thì có thể giảm điểm hoặc không tính điểm, ở đây không trừ điểm
+                            }
+                        }
+                    }
+                }
+                return true
+            }
+        }
+
+        val inputMultiplexer = InputMultiplexer()
+        inputMultiplexer.addProcessor(stage)
+        inputMultiplexer.addProcessor(GestureDetector(gestureListener))
+        Gdx.input.inputProcessor = inputMultiplexer
     }
 
     private fun showGameOver() {
         currentState = State.GAMEOVER
+        Gdx.input.inputProcessor = stage
         if (score > highScore) {
             highScore = score
             prefs.putInteger("highScore", highScore)
@@ -246,6 +256,16 @@ class Main_Core : ApplicationAdapter() {
                         player.groundY = 0.6f // Trả về độ cao chuẩn
                     }
                 }
+
+                // 3. Forced Scrolling & Camera Target
+                baseCameraZ += cameraScrollSpeed * delta
+                if (player.currentZ + 15f < baseCameraZ) {
+                    baseCameraZ = player.currentZ + 15f // Camera bắt kịp người chơi nếu đi nhanh
+                }
+
+                if (player.currentZ > baseCameraZ - 4f) { // Lọt ra khỏi cạnh dưới
+                    showGameOver()
+                }
             }
             State.GAMEOVER -> { }
         }
@@ -253,7 +273,7 @@ class Main_Core : ApplicationAdapter() {
         // Camera Follow Logic
         if (currentState != State.MENU) {
             val targetCamX = player.currentX + 10f
-            val targetCamZ = player.currentZ + 15f
+            val targetCamZ = baseCameraZ
 
             // Camera bám theo mượt mà (Lerp)
             cameraPos.x += (targetCamX - cameraPos.x) * 5f * delta
@@ -261,7 +281,7 @@ class Main_Core : ApplicationAdapter() {
             camera.position.set(cameraPos)
 
             cameraTarget.x += (player.currentX - cameraTarget.x) * 5f * delta
-            cameraTarget.z += (player.currentZ - cameraTarget.z) * 5f * delta
+            cameraTarget.z += ((baseCameraZ - 15f) - cameraTarget.z) * 5f * delta
             camera.lookAt(cameraTarget.x, 0f, cameraTarget.z)
         } else {
             // Menu camera
