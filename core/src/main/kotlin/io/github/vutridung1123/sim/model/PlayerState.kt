@@ -41,6 +41,7 @@ class PlayerState {
 
     // Ice sliding continuation
     var pendingSlideDir: MoveDir? = null
+    var lastHopWasIceSlide: Boolean = false
 
     // Facing & Action FSM
     var facing: MoveDir = MoveDir.UP
@@ -120,6 +121,7 @@ class PlayerState {
         hopCooldown = 0f
         hopDir = MoveDir.UP
         pendingSlideDir = null
+        lastHopWasIceSlide = false
         facing = MoveDir.UP
         actionState = PlayerActionState.IDLE
         scaleX = 1f

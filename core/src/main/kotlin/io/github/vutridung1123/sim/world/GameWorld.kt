@@ -884,10 +884,8 @@ class GameWorld(
                     player.lastSafeCol = player.col.roundToInt().coerceIn(GameConfig.PLAYABLE_MIN_COL, GameConfig.PLAYABLE_MAX_COL)
                     player.lastSafeRow = player.row
                     // Slide 1 extra tile in the same direction (only on initial step, not recursively forever)
-                    if (player.pendingSlideDir == null) {
+                    if (!player.lastHopWasIceSlide) {
                         player.pendingSlideDir = player.hopDir
-                    } else {
-                        player.pendingSlideDir = null
                     }
                 }
                 LaneType.ROAD, LaneType.EXPRESSWAY, LaneType.RAILROAD -> {
@@ -950,10 +948,9 @@ class GameWorld(
 
         // Execute ice slide if triggered, else immediately execute buffered input (zero-frame delay!)
         val slideDir = player.pendingSlideDir
+        player.pendingSlideDir = null
         if (slideDir != null) {
-            if (!tryExecuteMove(slideDir, isIceSlide = true)) {
-                player.pendingSlideDir = null
-            }
+            tryExecuteMove(slideDir, isIceSlide = true)
             return
         }
 
@@ -1082,6 +1079,7 @@ class GameWorld(
         player.scaleX = 0.85f
         player.scaleZ = 0.85f
 
+        player.lastHopWasIceSlide = isIceSlide
         if (!isIceSlide) {
             player.pendingSlideDir = null
             player.totalJumps++
@@ -1252,13 +1250,19 @@ class GameWorld(
             val tMin = lane.trainX
             val tMax = lane.trainX + lane.trainLength
             if (pMax > tMin && pMin < tMax) {
-                handleHazardImpact(DeathCause.TRAIN, lane.trainDir * 9f, isTrain = true, fromWater = false)
+                handleHazardImpact(DeathCause.TRAIN, lane.trainDir * 9f, isTrain = true, fromWater = false, hazardRow = checkRow)
                 return
             }
         }
     }
 
-    private fun handleHazardImpact(cause: DeathCause, launchVelX: Float, isTrain: Boolean, fromWater: Boolean) {
+    private fun handleHazardImpact(
+        cause: DeathCause,
+        launchVelX: Float,
+        isTrain: Boolean,
+        fromWater: Boolean,
+        hazardRow: Int = player.row
+    ) {
         if (player.hasShield) {
             player.hasShield = false
             player.shieldTimer = 0f
@@ -1266,8 +1270,8 @@ class GameWorld(
             player.hitFlashTimer = 0.14f
             camera.addTrauma(if (isTrain) 0.55f else 0.40f)
             if (isTrain) {
-                // GDD 3.2: Train breaks Shield and pushes player back 1 row safely
-                val backRow = player.row - 1
+                // GDD 3.2: Train breaks Shield and pushes player back 1 row safely behind the track
+                val backRow = hazardRow - 1
                 val backLane = getLane(backRow)
                 if (backLane != null) {
                     player.row = backRow

@@ -27,24 +27,19 @@
 # Needed by the gdx-controllers official extension.
 -keep class com.badlogic.gdx.controllers.android.AndroidControllers
 
-# Needed by the Box2D official extension.
--keepclassmembers class com.badlogic.gdx.physics.box2d.World {
-   boolean contactFilter(long, long);
-   boolean getUseDefaultContactFilter();
-   void    beginContact(long);
-   void    endContact(long);
-   void    preSolve(long, long);
-   void    postSolve(long, long);
-   boolean reportFixture(long);
-   float   reportRayFixture(long, float, float, float, float, float);
-}
+# Keep SaveData JSON reflection classes (SaveManager AES/HMAC schema v2)
+-keep class io.github.vutridung1123.meta.save.** { *; }
 
-# You will need the next three lines if you use scene2d for UI or gameplay.
-# If you don't use scene2d at all, you can remove or comment out the next line:
+# Keep gdx-gltf JSON model deserialization classes
+-keep class net.mgsx.gltf.** { *; }
+-dontwarn net.mgsx.gltf.**
+
+# Keep FreeType native JNI bindings
+-keep class com.badlogic.gdx.graphics.g2d.freetype.** { *; }
+
+# Keep scene2d / BitmapFont / Color for UI
 -keep public class com.badlogic.gdx.scenes.scene2d.** { *; }
-# You will need the next two lines if you use BitmapFont or any scene2d.ui text:
 -keep public class com.badlogic.gdx.graphics.g2d.BitmapFont { *; }
-# You will probably need this line in most cases:
 -keep public class com.badlogic.gdx.graphics.Color { *; }
 
 # These two lines are used with mapping files; see https://developer.android.com/build/shrink-code#retracing
