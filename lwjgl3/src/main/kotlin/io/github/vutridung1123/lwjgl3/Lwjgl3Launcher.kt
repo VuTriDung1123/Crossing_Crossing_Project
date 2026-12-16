@@ -17,7 +17,7 @@ fun main() {
             useVsync(true)
             setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1)
             setWindowedMode(1280, 720)
-            setWindowIcon(*(arrayOf(128, 64, 32, 16).map { "libgdx$it.png" }.toTypedArray()))
+            setWindowIcon(*(arrayOf(128, 64, 32, 16).map { "icon$it.png" }.toTypedArray()))
             setOpenGLEmulation(Lwjgl3ApplicationConfiguration.GLEmulation.ANGLE_GLES20, 0, 0)
         }
     )

@@ -313,7 +313,15 @@ class GameUiController(
 
         root.top()
         root.add(topBar).growX().row()
-        root.add(title).padTop(18f).row()
+        val logoTex = theme.logoTexture
+        if (logoTex != null) {
+            val logoImg = Image(TextureRegionDrawable(logoTex)).apply {
+                touchable = Touchable.disabled
+            }
+            root.add(logoImg).size(185f, 185f).padTop(10f).row()
+        } else {
+            root.add(title).padTop(18f).row()
+        }
         root.add(bestSub).padTop(4f).row()
         if (!statusBannerText.isNullOrBlank()) {
             val toast = Table().apply {

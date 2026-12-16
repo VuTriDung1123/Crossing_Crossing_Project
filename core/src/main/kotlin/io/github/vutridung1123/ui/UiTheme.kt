@@ -35,6 +35,8 @@ class UiTheme : Disposable {
     lateinit var badgeBg: Drawable private set
     lateinit var polaroidBg: Drawable private set
     lateinit var whitePixel: Texture private set
+    var logoTexture: Texture? = null
+        private set
 
     var currentFontLocale: String = "vi"
         private set
@@ -105,6 +107,14 @@ class UiTheme : Disposable {
         btnDanger = makeRoundedDrawable(Color.valueOf("e63946"), Color.valueOf("a61c28"))
         badgeBg = makeRoundedDrawable(Color(0.08f, 0.10f, 0.18f, 0.72f), Color(1f, 1f, 1f, 0.25f))
         polaroidBg = makeRoundedDrawable(Color.valueOf("f8f9fa"), Color.valueOf("ced4da"))
+
+        val logoFile = Gdx.files.internal("logo.png")
+        if (logoFile.exists()) {
+            val tex = Texture(logoFile)
+            tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            textures.add(tex)
+            logoTexture = tex
+        }
     }
 
     private fun makeSolidTex(color: Color): Texture {
