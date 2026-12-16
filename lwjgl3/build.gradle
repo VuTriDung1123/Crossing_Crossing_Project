@@ -1,23 +1,22 @@
 
+import io.github.fourlastor.construo.Target
+
 buildscript {
   repositories {
     gradlePluginPortal()
   }
   dependencies {
-    classpath "io.github.fourlastor:construo:2.1.0"
-    if(enableGraalNative == 'true') {
+    if (enableGraalNative == 'true') {
       classpath "org.graalvm.buildtools.native:org.graalvm.buildtools.native.gradle.plugin:0.9.28"
     }
   }
 }
+
 plugins {
   id "application"
+  id "io.github.fourlastor.construo" version "2.1.0"
+  id "org.jetbrains.kotlin.jvm"
 }
-apply plugin: 'io.github.fourlastor.construo'
-apply plugin: 'org.jetbrains.kotlin.jvm'
-
-
-import io.github.fourlastor.construo.Target
 
 sourceSets.main.resources.srcDirs += [ rootProject.file('assets').path ]
 application.mainClass = 'io.github.vutridung1123.lwjgl3.Lwjgl3Launcher'
