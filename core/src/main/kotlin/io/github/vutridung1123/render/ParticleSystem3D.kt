@@ -45,11 +45,18 @@ class ParticleSystem3D(private val models: VoxelModelLibrary) {
         var active = false
     }
 
-    private val particles = Array(300) { Particle(models.particleCubeModel) }
-    private val ripples = Array(48) { Ripple(models.rippleRingModel) }
+    private var particles = Array(300) { Particle(models.particleCubeModel) }
+    private var ripples = Array(48) { Ripple(models.rippleRingModel) }
     private var particleCursor = 0
     private var rippleCursor = 0
     private var rainAccumulator = 0f
+
+    fun rebuildInstances() {
+        particles = Array(300) { Particle(models.particleCubeModel) }
+        ripples = Array(48) { Ripple(models.rippleRingModel) }
+        particleCursor = 0
+        rippleCursor = 0
+    }
 
     fun clear() {
         for (p in particles) p.active = false

@@ -85,13 +85,15 @@ class WorldRenderer(
         camera.update()
     }
 
-    fun setBiome(biomeId: String) {
+    fun setBiome(biomeId: String): Boolean {
         val palette = BiomePalettes.byId(biomeId)
         if (palette.id != models.currentPalette.id) {
             instancePools.clear()
             instanceCursor.clear()
             models.rebuildForBiome(palette)
+            return true
         }
+        return false
     }
 
     fun clearPoolsAfterRebuild() {
