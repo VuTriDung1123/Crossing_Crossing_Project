@@ -3,7 +3,7 @@ package io.github.vutridung1123.sim.world
 import io.github.vutridung1123.sim.engine.GameEventBus
 import io.github.vutridung1123.sim.engine.GameEventType
 import io.github.vutridung1123.sim.engine.SimplePool
-import io.github.vutridung1123.sim.generator.BasicLaneGenerator
+import io.github.vutridung1123.sim.generator.ChunkGenerator
 import io.github.vutridung1123.sim.generator.LaneGenerator
 import io.github.vutridung1123.sim.model.*
 import io.github.vutridung1123.sim.state.*
@@ -21,7 +21,7 @@ import kotlin.math.sqrt
  * Runs deterministically at 60Hz fixed timestep with full object pooling and zero per-tick allocations.
  */
 class GameWorld(
-    var generator: LaneGenerator = BasicLaneGenerator()
+    var generator: LaneGenerator = ChunkGenerator()
 ) {
     val player = PlayerState()
     val camera = CameraSystem()

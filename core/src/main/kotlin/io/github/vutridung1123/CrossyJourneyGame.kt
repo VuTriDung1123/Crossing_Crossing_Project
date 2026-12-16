@@ -16,9 +16,14 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport
 import io.github.vutridung1123.platform.DefaultPlatformBridge
 import io.github.vutridung1123.platform.HapticPattern
 import io.github.vutridung1123.platform.PlatformBridge
+import io.github.vutridung1123.render.AudioManager
+import io.github.vutridung1123.render.ParticleSystem3D
+import io.github.vutridung1123.render.WeatherMode
 import io.github.vutridung1123.render.WorldRenderer
 import io.github.vutridung1123.sim.engine.FixedStepLoop
 import io.github.vutridung1123.sim.engine.GameEventType
+import io.github.vutridung1123.sim.model.LaneType
+import io.github.vutridung1123.sim.state.DeathCause
 import io.github.vutridung1123.sim.state.GamePhase
 import io.github.vutridung1123.sim.state.MoveDir
 import io.github.vutridung1123.sim.world.GameWorld
@@ -37,6 +42,8 @@ class CrossyJourneyGame(
 
     private lateinit var world: GameWorld
     private lateinit var renderer: WorldRenderer
+    private lateinit var particles: ParticleSystem3D
+    private lateinit var audio: AudioManager
     private lateinit var fixedLoop: FixedStepLoop
     private lateinit var theme: UiTheme
     private lateinit var stage: Stage
@@ -56,6 +63,14 @@ class CrossyJourneyGame(
         Gdx.input.setCatchKey(Input.Keys.BACK, true)
         world = GameWorld()
         renderer = WorldRenderer()
+        particles = ParticleSystem3D(renderer.models)
+        audio = AudioManager()
+        renderer.onRenderExtra3D = { batch, env, originRow, dt ->
+            if (renderer.currentWeather == WeatherMode.RAIN && renderer.weatherEffectsEnabled) {
+                particles.emitRain(world.camera.focusCol, world.camera.focusRow, dt)
+            }
+            particles.updateAndRender(batch, env, originRow, dt)
+        }
         fixedLoop = FixedStepLoop()
         theme = UiTheme()
         stage = Stage(ExtendViewport(540f, 960f))
@@ -133,20 +148,82 @@ class CrossyJourneyGame(
 
         updateDynamicHud()
 
-        renderer.render(world, rawDelta.coerceAtMost(0.05f))
+        val clampedDelta = rawDelta.coerceAtMost(0.05f)
+        audio.updateBgm(
+            dt = clampedDelta,
+            zone = world.player.currentZone,
+            isFever = world.player.isFeverActive,
+            isSlowMo = world.player.isSlowMoActive,
+            isPlaying = world.phase == GamePhase.PLAYING
+        )
 
-        stage.act(rawDelta.coerceAtMost(0.05f))
+        renderer.render(world, clampedDelta)
+
+        stage.act(clampedDelta)
         stage.draw()
     }
 
     private fun processSimEvents() {
         world.events.drain { ev ->
             when (ev.type) {
-                GameEventType.HOP_START -> platform.haptics.trigger(HapticPattern.LIGHT_HOP)
-                GameEventType.HOP_LAND -> if (ev.intArg == 1) platform.haptics.trigger(HapticPattern.MEDIUM_IMPACT)
-                GameEventType.POWERUP_COLLECTED -> platform.haptics.trigger(HapticPattern.MEDIUM_IMPACT)
-                GameEventType.TRAIN_WARNING -> platform.haptics.trigger(HapticPattern.TRAIN_WARNING)
-                GameEventType.PLAYER_DIED -> platform.haptics.trigger(HapticPattern.HEAVY_DEATH)
+                GameEventType.HOP_START -> {
+                    platform.haptics.trigger(HapticPattern.LIGHT_HOP)
+                    audio.playHop(ev.floatArg)
+                    if (ev.laneType == LaneType.SAFE || ev.laneType == LaneType.MUD) {
+                        particles.emitGrassDust(ev.col, ev.row)
+                    }
+                }
+                GameEventType.HOP_LAND -> {
+                    if (ev.boolArg) {
+                        particles.emitLogRipple(ev.col, ev.row)
+                        audio.playSfx("land_log", 0.65f)
+                    }
+                    if (ev.intArg == 1) platform.haptics.trigger(HapticPattern.MEDIUM_IMPACT)
+                }
+                GameEventType.BUMP_BLOCKER -> audio.playSfx("bump", 0.70f)
+                GameEventType.COIN_COLLECTED -> {
+                    audio.playCoin(ev.boolArg)
+                    particles.emitCoinSparkle(ev.col, ev.row, ev.boolArg)
+                }
+                GameEventType.POWERUP_COLLECTED -> {
+                    platform.haptics.trigger(HapticPattern.MEDIUM_IMPACT)
+                    audio.playSfx("powerup", 0.90f)
+                    particles.emitPowerUpBurst(ev.col, ev.row)
+                }
+                GameEventType.SHIELD_TRIGGERED -> {
+                    platform.haptics.trigger(HapticPattern.MEDIUM_IMPACT)
+                    audio.playSfx("shield_break", 0.90f)
+                    particles.emitPowerUpBurst(ev.col, ev.row, Color.CYAN)
+                }
+                GameEventType.FEVER_STARTED -> {
+                    audio.playSfx("fever", 0.95f)
+                    particles.emitPowerUpBurst(ev.col, ev.row, Color.GOLD)
+                }
+                GameEventType.TRAIN_WARNING -> {
+                    platform.haptics.trigger(HapticPattern.TRAIN_WARNING)
+                    audio.playSpatial("train_bell", 0f, ev.row, world.player.col, world.player.row, 0.85f)
+                }
+                GameEventType.TRAIN_PASSING -> {
+                    audio.playSpatial("train_pass", 0f, ev.row, world.player.col, world.player.row, 0.95f)
+                }
+                GameEventType.EMERGENCY_SIREN -> {
+                    val sirenX = if (ev.intArg > 0) -6f else 6f
+                    audio.playSpatial("police_siren", sirenX, ev.row, world.player.col, world.player.row, 0.75f)
+                }
+                GameEventType.CHECKPOINT_REACHED -> audio.playSfx("checkpoint", 0.90f)
+                GameEventType.PLAYER_DIED -> {
+                    platform.haptics.trigger(HapticPattern.HEAVY_DEATH)
+                    when (ev.deathCause) {
+                        DeathCause.WATER, DeathCause.OUT_OF_BOUNDS -> {
+                            audio.playSfx("splash", 0.95f)
+                            particles.emitWaterSplash(ev.col, ev.row)
+                        }
+                        else -> {
+                            audio.playSfx("crash", 0.95f)
+                            particles.emitCrashBurst(ev.col, ev.row, ev.floatArg)
+                        }
+                    }
+                }
                 else -> Unit
             }
         }
@@ -318,7 +395,12 @@ class CrossyJourneyGame(
             world.pauseGame()
             rebuildUiForPhase(GamePhase.PAUSED)
         }
+        audio.pauseAll()
         inputController.resetState()
+    }
+
+    override fun resume() {
+        audio.resumeAll()
     }
 
     override fun resize(width: Int, height: Int) {
@@ -327,6 +409,7 @@ class CrossyJourneyGame(
     }
 
     override fun dispose() {
+        audio.dispose()
         renderer.dispose()
         stage.dispose()
         theme.dispose()
