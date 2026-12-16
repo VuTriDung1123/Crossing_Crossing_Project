@@ -266,6 +266,7 @@ class CrossyJourneyGame(
                 "biome_id" to charDef.biomeId
             )
         )
+        lastPhase = world.phase
         ui.rebuild(world, saveData, snapshot.latestTexture)
     }
 
@@ -286,10 +287,12 @@ class CrossyJourneyGame(
         when (world.phase) {
             GamePhase.PLAYING -> {
                 world.pauseGame()
+                lastPhase = world.phase
                 ui.rebuild(world, saveData, snapshot.latestTexture)
             }
             GamePhase.PAUSED -> {
                 world.requestResumeWithCountdown()
+                lastPhase = world.phase
                 ui.rebuild(world, saveData, snapshot.latestTexture)
             }
             else -> Unit
@@ -522,11 +525,13 @@ class CrossyJourneyGame(
     override fun onPauseClicked() = handleBackOrPause()
     override fun onResumeClicked() {
         world.requestResumeWithCountdown()
+        lastPhase = world.phase
         ui.rebuild(world, saveData, snapshot.latestTexture)
     }
 
     override fun onGoHomeClicked() {
         setupMenuWorld()
+        lastPhase = world.phase
         ui.rebuild(world, saveData, snapshot.latestTexture)
     }
 
@@ -540,6 +545,7 @@ class CrossyJourneyGame(
                     adPacing.onRewardedCompleted()
                     ui.reviveErrorText = null
                     world.performRevive()
+                    lastPhase = world.phase
                     ui.rebuild(world, saveData, snapshot.latestTexture)
                 }
                 AdResult.FAILED_NETWORK, AdResult.UNAVAILABLE -> {
@@ -558,6 +564,7 @@ class CrossyJourneyGame(
         platform.analytics.logEvent("economy_sink", mapOf("currency" to "gems", "amount" to 5, "reason" to "revive"))
         saveManager.save(saveData)
         world.performRevive()
+        lastPhase = world.phase
         ui.rebuild(world, saveData, snapshot.latestTexture)
     }
 

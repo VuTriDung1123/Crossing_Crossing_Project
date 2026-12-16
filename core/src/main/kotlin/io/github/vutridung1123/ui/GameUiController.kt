@@ -216,14 +216,17 @@ class GameUiController(
     }
 
     private fun buildGameplayOverlays() {
-        // Soft Fog Veil covering top ~20% of screen in Zone 4+ Fog weather (GDD 3.3)
+        val stageW = this.stage.width
+        val stageH = this.stage.height
+
+        // Soft Fog Veil covering top ~22% of screen in Zone 4+ Fog weather (GDD 3.3)
         fogVeil = Image(theme.tintDrawable(Color(0.84f, 0.89f, 0.94f, 0.42f))).apply {
             touchable = Touchable.disabled
             isVisible = false
-            setSize(stage.width, stage.height * 0.22f)
-            setPosition(0f, stage.height * 0.78f)
+            setSize(stageW, stageH * 0.22f)
+            setPosition(0f, stageH * 0.78f)
         }
-        stage.addActor(fogVeil)
+        this.stage.addActor(fogVeil)
 
         // Subtle cool blue tint during Hourglass Slow-Mo (GDD 5.1)
         slowMoTint = Image(theme.tintDrawable(Color(0.10f, 0.42f, 0.88f, 0.14f))).apply {
@@ -231,7 +234,7 @@ class GameUiController(
             isVisible = false
             setFillParent(true)
         }
-        stage.addActor(slowMoTint)
+        this.stage.addActor(slowMoTint)
     }
 
     private fun buildMainMenu(root: Table, world: GameWorld, save: SaveData, snapshotTex: Texture?) {
